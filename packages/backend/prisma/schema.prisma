@@ -1,0 +1,197 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  avatar    String?
+  role      String   @default("developer") // admin, org-admin, project-lead, developer, viewer
+  
+  // Relations
+  organizationMemberships OrgMembership[]
+  projectMemberships      ProjectMembership[]
+  createdOrganizations    Organization[]      @relation("CreatedBy")
+  createdProjects         Project[]           @relation("CreatedBy")
+  assignedIssues          Issue[]             @relation("AssignedTo")
+  reportedIssues          Issue[]             @relation("ReportedBy")
+  comments                Comment[]
+  activities              ActivityLog[]
+  customFieldValues       CustomFieldValue[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastLogin DateTime?
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  avatar      String?
+  
+  // Relations
+  createdBy   User     @relation("CreatedBy", fields: [createdById], references: [id])
+  createdById String
+  members     OrgMembership[]
+  projects    Project[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrgMembership {
+  id             String   @id @default(cuid())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  role           String   @default("member") // owner, admin, member
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, organizationId])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   @unique
+  key_prefix  String   // e.g., "NEX" for key "NEX-1"
+  description String?
+  
+  // Relations
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  createdBy      User         @relation("CreatedBy", fields: [createdById], references: [id])
+  createdById    String
+  members        ProjectMembership[]
+  issues         Issue[]
+  customFields   CustomFieldDefinition[]
+  activities     ActivityLog[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProjectMembership {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  role      String   @default("developer") // admin, lead, developer, viewer
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, projectId])
+}
+
+model Issue {
+  id              String   @id @default(cuid())
+  key             String   @unique // e.g., "NEX-1"
+  title           String
+  description     String?
+  type            String   // story, task, bug, subtask
+  status          String   @default("backlog") // backlog, todo, in-progress, in-review, done
+  priority        String   @default("medium") // lowest, low, medium, high, highest
+  
+  // Relations
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId       String
+  assignee        User?    @relation("AssignedTo", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId      String?
+  reporter        User     @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Restrict)
+  reporterId      String
+  comments        Comment[]
+  activities      ActivityLog[]
+  customValues    CustomFieldValue[]
+  
+  estimatedPoints Int?
+  dueDate         DateTime?
+  labels          String[] // Array of label strings
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  
+  // Relations
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId   String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  String
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  type        String   // created, updated, status-changed, assigned, commented, deleted
+  description String
+  field_name  String?
+  old_value   String?
+  new_value   String?
+  
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  issue       Issue?   @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  issueId     String?
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId   String
+  
+  createdAt DateTime @default(now())
+}
+
+model CustomFieldDefinition {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // text, number, select, multiselect, date, checkbox
+  isRequired Boolean @default(false)
+  options   String[] // For select/multiselect types
+  
+  // Relations
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  values    CustomFieldValue[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([projectId, name])
+}
+
+model CustomFieldValue {
+  id       String   @id @default(cuid())
+  value    String
+  
+  // Relations
+  issue    Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId  String
+  field    CustomFieldDefinition @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  fieldId  String
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId   String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([issueId, fieldId])
+}

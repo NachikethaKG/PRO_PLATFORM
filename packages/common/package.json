@@ -1,0 +1,17 @@
+{
+  "name": "@pro-platform/common",
+  "version": "1.0.0",
+  "description": "Shared types and utilities for Pro Platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.0"
+  },
+  "dependencies": {
+    "zod": "^3.22.0"
+  }
+}

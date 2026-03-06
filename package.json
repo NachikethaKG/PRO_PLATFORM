@@ -1,0 +1,24 @@
+{
+  "name": "pro-platform",
+  "version": "1.0.0",
+  "description": "Professional project management platform with real-time collaboration",
+  "private": true,
+  "workspaces": [
+    "packages/common",
+    "packages/backend",
+    "packages/frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w packages/backend\" \"npm run dev -w packages/frontend\"",
+    "build": "npm run build -w packages/common && npm run build -w packages/backend && npm run build -w packages/frontend",
+    "test": "npm run test -w packages/backend && npm run test -w packages/frontend",
+    "lint": "npm run lint -w packages/backend && npm run lint -w packages/frontend",
+    "format": "prettier --write \"packages/**/*.{ts,tsx,js,jsx,json}\"",
+    "clean": "rm -r packages/*/node_modules packages/*/dist"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.2.0"
+  }
+}
